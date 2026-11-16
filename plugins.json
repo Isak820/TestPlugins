@@ -1,0 +1,22 @@
+[
+    {
+        "iconUrl": "https://doramasia.net/wp-content/uploads/2026/11/favicon-doramas.png",
+        "fileHash": "sha256-2ce3e75ec98d64f96a1a89584c13e1315e12e8b7b14fef2b7e5b2a717e7b3624",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/Isak820/TestPlugins",
+        "fileSize": 26274,
+        "status": 1,
+        "language": "es",
+        "authors": [
+            
+        ],
+        "tvTypes": [
+            "TvSeries"
+        ],
+        "version": 10,
+        "internalName": "DoramasiaProvider",
+        "description": "Cat\u00e1logo y fichas informativas de Doramasia",
+        "url": "https://raw.githubusercontent.com/Isak820/TestPlugins/builds/DoramasiaProvider.cs3",
+        "name": "DoramasiaProvider"
+    }
+]
