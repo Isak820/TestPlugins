@@ -221,10 +221,13 @@ class DoramasiaProvider : MainAPI() {
             host == "uqload.com" || host.endsWith(".uqload.com") ||
             host == "vidhide.com" || host.endsWith(".vidhide.com") ||
             host == "vidhidepro.com" || host.endsWith(".vidhidepro.com") ||
+            host == "vidhidevip.com" || host.endsWith(".vidhidevip.com") ||
+            host == "morencius.com" || host.endsWith(".morencius.com") ||
             host == "streamwish.to" || host.endsWith(".streamwish.to") ||
             host == "filemoon.sx" || host.endsWith(".filemoon.sx") ||
             host == "dood.la" || host.endsWith(".dood.la") ||
-            host == "fembed.co" || host.endsWith(".fembed.co")
+            host == "fembed.co" || host.endsWith(".fembed.co") ||
+            host == "abyssplayer.com" || host.endsWith(".abyssplayer.com")
     }
 
     private fun isDirectMedia(url: String): Boolean {
@@ -257,7 +260,7 @@ class DoramasiaProvider : MainAPI() {
         val preferred = linkedSetOf<String>()
         val otherCandidates = linkedSetOf<String>()
 
-        fun addCandidate(raw: String?, prioritize: Boolean = false) {
+        fun addCandidate(raw: String?, prioritize: Boolean = false, trusted: Boolean = false) {
             if (raw.isNullOrBlank()) return
             var value = normalizePlayerText(raw.trim()).trimEnd(',', ';', ')', ']', '}', '\\')
             if (value.startsWith("//")) value = "https:$value"
@@ -265,7 +268,11 @@ class DoramasiaProvider : MainAPI() {
                 value.startsWith("data:", true) || value.startsWith("blob:", true)
             ) return
             val resolved = resolveUrl(data, value)?.let(::normalizedOkRuUrl) ?: return
-            if (isTrackingUrl(resolved) || (!isKnownPlayerHost(resolved) && !isDirectMedia(resolved))) return
+            if (isTrackingUrl(resolved)) return
+            // Acepta fuentes de controles/iframes del reproductor aunque el host no esté en la
+            // lista local (lo resolverá loadExtractor o quedará como intento). Para texto/scripts
+            // no confiables solo se aceptan hosts conocidos o media directa.
+            if (!trusted && !isKnownPlayerHost(resolved) && !isDirectMedia(resolved)) return
             if (prioritize) preferred.add(resolved) else otherCandidates.add(resolved)
         }
 
@@ -276,13 +283,13 @@ class DoramasiaProvider : MainAPI() {
             listOf(
                 "data-player-src", "data-initial-src", "data-src", "data-url", "data-embed",
                 "data-video", "src", "href", "value"
-            ).forEach { attr -> addCandidate(button.attr(attr), selected) }
+            ).forEach { attr -> addCandidate(button.attr(attr), selected, trusted = true) }
         }
 
         // Real player frames/lazy player attributes only. about:blank is rejected above.
         document.select(
-            "iframe[src], iframe[data-src], iframe[data-lazy-src], [data-player-src], " +
-                "[data-initial-src], [data-embed], [data-video]"
+            "iframe[src], iframe[data-src], iframe[data-lazy-src], iframe[data-player-src], iframe[data-initial-src], " +
+                "[data-player-src], [data-initial-src], [data-embed], [data-video]"
         ).forEach { element ->
             val isPlayerContext = element.tagName() == "iframe" ||
                 element.classNames().any { it.contains("player", true) || it.contains("server", true) } ||
@@ -291,14 +298,14 @@ class DoramasiaProvider : MainAPI() {
             listOf(
                 "src", "data-src", "data-lazy-src", "data-player-src", "data-initial-src",
                 "data-embed", "data-video", "data-url"
-            ).forEach { attr -> addCandidate(element.attr(attr), priority) }
+            ).forEach { attr -> addCandidate(element.attr(attr), priority, trusted = isPlayerContext) }
         }
 
         // Restrict script scanning to recognized embed domains or explicit media-source fields.
         val scriptText = normalizePlayerText(document.select("script").joinToString("\n") { it.data() })
         val htmlText = normalizePlayerText(document.html())
         val playerUrlPattern = Regex(
-            """(?i)(?:https?:)?//(?:www\.)?(?:[a-z0-9-]+\.)*(?:ok\.ru|odnoklassniki\.ru|vidmoly\.(?:org|me)|voe\.sx|vidara\.so|uqload\.(?:vc|com)|vidhide(?:pro)?\.com|streamwish\.to|filemoon\.sx|dood\.la|fembed\.co)/[^\s"'<>\\]+"""
+            """(?i)(?:https?:)?//(?:www\.)?(?:[a-z0-9-]+\.)*(?:ok\.ru|odnoklassniki\.ru|vidmoly\.(?:org|me)|voe\.sx|vidara\.so|uqload\.(?:vc|com)|vidhide(?:pro|vip)?\.com|morencius\.com|streamwish\.to|filemoon\.sx|dood\.la|fembed\.co|abyssplayer\.com)/[^\s"'<>\\]+"""
         )
         val directMediaPattern = Regex(
             """(?i)(?:https?:)?//[^\s"'<>\\]+\.(?:m3u8|mp4|mpd)(?:\?[^\s"'<>\\]*)?"""
